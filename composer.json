@@ -1,0 +1,25 @@
+{
+    "name": "kramkit/module-cron-queue-manager",
+    "description": "Inspect cron and queue delays, trace consumer configuration and recover selected missed Magento jobs",
+    "type": "magento2-module",
+    "license": "MIT",
+    "require": {
+        "php": "^8.3",
+        "ext-curl": "*",
+        "ext-mbstring": "*",
+        "magento/framework": "^103.0.8",
+        "magento/framework-message-queue": "^100.4",
+        "magento/module-backend": "^102.0",
+        "magento/module-cron": "^100.4",
+        "magento/module-email": "^101.1",
+        "magento/module-message-queue": "^100.4",
+        "magento/module-mysql-mq": "^100.4",
+        "magento/module-store": "^101.1",
+        "symfony/console": "^6.4 || ^7 || ^8"
+    },
+    "autoload": {
+        "exclude-from-classmap": ["/Test/"],
+        "files": ["registration.php"],
+        "psr-4": {"KramKit\\CronQueueManager\\": ""}
+    }
+}

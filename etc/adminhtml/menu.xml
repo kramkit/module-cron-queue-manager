@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Backend:etc/menu.xsd">
+    <menu>
+        <add id="KramKit_CronQueueManager::dashboard" title="Cron &amp; Queue Manager" translate="title"
+             module="KramKit_CronQueueManager" parent="Magento_Backend::system_tools" sortOrder="70"
+             action="kkcronqueue/dashboard/index" resource="KramKit_CronQueueManager::view"/>
+    </menu>
+</config>

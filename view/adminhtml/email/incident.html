@@ -1,0 +1,14 @@
+<!--@subject {{trans "Cron and queue incident #%incident_id (%event)" incident_id=$incident_id event=$event}} @-->
+<!--@vars {
+"var incident_id":"Incident ID",
+"var event":"Incident transition",
+"var kind":"Workload kind",
+"var workload":"Workload identifier",
+"var signal":"Observed condition",
+"var observed_at":"UTC timestamp"
+} @-->
+<p>{{trans "Incident #%incident_id · %event" incident_id=$incident_id event=$event}}</p>
+<p>{{trans "%kind workload · %workload" kind=$kind workload=$workload}}</p>
+<p>{{trans "Signal · %signal" signal=$signal}}</p>
+<p>{{trans "Observed at %time" time=$observed_at}}</p>
+<p>{{trans "Open System > Tools > Cron & Queue Manager in Magento Admin for incident details."}}</p>

@@ -1,0 +1,10 @@
+<?php
+/** @var \KramKit\CronQueueManager\Block\Adminhtml\IncidentLink $block */
+/** @var \Magento\Framework\Escaper $escaper */
+?>
+<?php if ($block->isVisible()): ?>
+    <a class="action-secondary"
+       href="<?= $escaper->escapeUrl($block->getUrl('kkcronqueue/dashboard/index', ['section' => 'incidents'])) ?>">
+        <?= $escaper->escapeHtml(__('Cron & Queue Incidents')) ?>
+    </a>
+<?php endif; ?>

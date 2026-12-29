@@ -1,0 +1,175 @@
+<?xml version="1.0"?>
+<schema xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Setup/Declaration/Schema/etc/schema.xsd">
+    <table name="kramkit_cron_recovery" resource="default" engine="innodb" comment="Missed Cron Recovery Requests">
+        <column xsi:type="int" name="source_id" unsigned="true" nullable="false" comment="Original Schedule ID"/>
+        <column xsi:type="int" name="replacement_id" unsigned="true" nullable="false" comment="Replacement Schedule ID"/>
+        <column xsi:type="varchar" name="job_code" length="255" nullable="false" comment="Cron Job Code"/>
+        <column xsi:type="int" name="admin_id" unsigned="true" nullable="false" comment="Requesting Admin ID"/>
+        <column xsi:type="timestamp" name="requested_at" nullable="false" default="CURRENT_TIMESTAMP" on_update="false" comment="Requested At"/>
+        <column xsi:type="varchar" name="definition_hash" length="64" nullable="true" comment="Approved Native Handler and Schedule"/>
+        <column xsi:type="varchar" name="outcome" length="16" nullable="false" default="accepted" comment="Last Observed Outcome"/>
+        <column xsi:type="datetime" name="started_at" nullable="true" comment="Replacement Start Time"/>
+        <column xsi:type="datetime" name="ended_at" nullable="true" comment="Replacement End Time"/>
+        <index referenceId="KRAMKIT_CRON_RECOVERY_OUTCOME" indexType="btree">
+            <column name="outcome"/>
+        </index>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="source_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_CRON_RECOVERY_REPLACEMENT_ID">
+            <column name="replacement_id"/>
+        </constraint>
+        <index referenceId="KRAMKIT_CRON_RECOVERY_REQUESTED_AT" indexType="btree">
+            <column name="requested_at"/>
+        </index>
+    </table>
+    <table name="kramkit_cron_broker_snapshot" resource="default" engine="innodb" comment="Latest Broker Queue Observations">
+        <column xsi:type="varchar" name="target_id" length="64" nullable="false" comment="Monitor Target Identifier"/>
+        <column xsi:type="varchar" name="source_id" length="64" nullable="false" comment="Management Source Identifier"/>
+        <column xsi:type="int" name="attempted_at" unsigned="true" nullable="false" comment="Latest Collection Attempt Unix Time"/>
+        <column xsi:type="int" name="observed_at" unsigned="true" nullable="true" comment="Latest Successful Observation Unix Time"/>
+        <column xsi:type="varchar" name="last_failure" length="32" nullable="true" comment="Latest Collection Failure Category"/>
+        <column xsi:type="text" name="signals" nullable="true" comment="Normalized Numeric Signals"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="target_id"/>
+        </constraint>
+        <index referenceId="KRAMKIT_CRON_BROKER_SNAPSHOT_ATTEMPTED_AT" indexType="btree">
+            <column name="attempted_at"/>
+        </index>
+    </table>
+    <table name="kramkit_cron_schedule_policy" resource="default" engine="innodb" comment="Cron Schedule Policies">
+        <column xsi:type="varchar" name="job_code" length="255" nullable="false" comment="Cron Job Code"/>
+        <column xsi:type="varchar" name="definition_hash" length="64" nullable="false" comment="Reviewed Job Definition"/>
+        <column xsi:type="varchar" name="expression" length="255" nullable="true" comment="Override Expression"/>
+        <column xsi:type="smallint" name="paused" unsigned="true" nullable="false" default="0" comment="Job Paused"/>
+        <column xsi:type="int" name="revision" unsigned="true" nullable="false" comment="Policy Revision"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="job_code"/>
+        </constraint>
+    </table>
+    <table name="kramkit_cron_schedule_action" resource="default" engine="innodb" comment="Cron Schedule Action History">
+        <column xsi:type="int" name="action_id" unsigned="true" nullable="false" identity="true" comment="Action ID"/>
+        <column xsi:type="varchar" name="job_code" length="255" nullable="false" comment="Cron Job Code"/>
+        <column xsi:type="varchar" name="group_code" length="255" nullable="false" comment="Reviewed Cron Group"/>
+        <column xsi:type="int" name="admin_id" unsigned="true" nullable="false" comment="Requesting Admin ID"/>
+        <column xsi:type="varchar" name="action" length="16" nullable="false" comment="Schedule Action"/>
+        <column xsi:type="varchar" name="definition_hash" length="64" nullable="false" comment="Reviewed Job Definition"/>
+        <column xsi:type="varchar" name="before_expression" length="255" nullable="true" comment="Prior Override"/>
+        <column xsi:type="varchar" name="after_expression" length="255" nullable="true" comment="Accepted Override"/>
+        <column xsi:type="smallint" name="before_paused" unsigned="true" nullable="false" comment="Prior Pause State"/>
+        <column xsi:type="smallint" name="after_paused" unsigned="true" nullable="false" comment="Accepted Pause State"/>
+        <column xsi:type="text" name="affected_rows" nullable="false" comment="Removed Pending Schedule IDs and Times"/>
+        <column xsi:type="timestamp" name="requested_at" nullable="false" on_update="false" comment="Review Requested At"/>
+        <column xsi:type="timestamp" name="completed_at" nullable="false" on_update="false" comment="Action Committed At"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="action_id"/>
+        </constraint>
+        <index referenceId="KRAMKIT_CRON_SCHEDULE_ACTION_JOB_CODE_ACTION_ID" indexType="btree">
+            <column name="job_code"/>
+            <column name="action_id"/>
+        </index>
+    </table>
+    <table name="kramkit_cron_incident_cursor" resource="default" engine="innodb" comment="Incident Sample Cursor">
+        <column xsi:type="smallint" name="cursor_id" unsigned="true" nullable="false" comment="Cursor ID"/>
+        <column xsi:type="int" name="sample_minute" unsigned="true" nullable="false" comment="Latest Observed UTC Minute"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="cursor_id"/>
+        </constraint>
+    </table>
+    <table name="kramkit_cron_incident" resource="default" engine="innodb" comment="Cron and Queue Incidents">
+        <column xsi:type="int" name="incident_id" unsigned="true" nullable="false" identity="true" comment="Incident ID"/>
+        <column xsi:type="varchar" name="kind" length="12" nullable="false" comment="Workload Kind"/>
+        <column xsi:type="varchar" name="subject" length="255" nullable="false" comment="Workload Identifier"/>
+        <column xsi:type="varchar" name="signal" length="32" nullable="false" comment="Incident Signal"/>
+        <column xsi:type="varchar" name="owner" length="120" nullable="true" comment="Ownership Label"/>
+        <column xsi:type="datetime" name="opened_at" nullable="false" comment="Opened in UTC"/>
+        <column xsi:type="datetime" name="recovered_at" nullable="true" comment="Recovered in UTC"/>
+        <column xsi:type="datetime" name="acknowledged_at" nullable="true" comment="Acknowledged in UTC"/>
+        <column xsi:type="int" name="acknowledged_by" unsigned="true" nullable="true" comment="Acknowledging Admin ID"/>
+        <column xsi:type="varchar" name="reason" length="500" nullable="true" comment="Acknowledgement Reason"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="incident_id"/>
+        </constraint>
+        <index referenceId="KRAMKIT_CRON_INCIDENT_RECOVERED" indexType="btree">
+            <column name="recovered_at"/>
+        </index>
+    </table>
+    <table name="kramkit_cron_incident_state" resource="default" engine="innodb" comment="Consecutive Incident Observations">
+        <column xsi:type="varchar" name="signal_key" length="64" nullable="false" comment="Incident Signal Key"/>
+        <column xsi:type="int" name="sample_minute" unsigned="true" nullable="false" comment="Observed UTC Minute"/>
+        <column xsi:type="int" name="source_at" unsigned="true" nullable="false" comment="Signal Observation Time in UTC Seconds"/>
+        <column xsi:type="smallint" name="streak" unsigned="true" nullable="false" comment="Number of Consecutive Samples"/>
+        <column xsi:type="int" name="incident_id" unsigned="true" nullable="true" comment="Open Incident ID"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="signal_key"/>
+        </constraint>
+        <index referenceId="KRAMKIT_CRON_INCIDENT_STATE_MINUTE" indexType="btree">
+            <column name="sample_minute"/>
+        </index>
+    </table>
+    <table name="kramkit_cron_incident_outbox" resource="default" engine="innodb" comment="Incident Notification Outbox">
+        <column xsi:type="int" name="delivery_id" unsigned="true" nullable="false" identity="true" comment="Delivery ID"/>
+        <column xsi:type="int" name="incident_id" unsigned="true" nullable="false" comment="Incident ID"/>
+        <column xsi:type="varchar" name="event" length="12" nullable="false" comment="Incident Transition"/>
+        <column xsi:type="varchar" name="channel" length="12" nullable="false" comment="Delivery Channel"/>
+        <column xsi:type="varchar" name="fingerprint" length="64" nullable="false" comment="Destination Fingerprint"/>
+        <column xsi:type="varchar" name="event_id" length="32" nullable="false" comment="Stable External Event ID"/>
+        <column xsi:type="varchar" name="status" length="12" nullable="false" comment="Delivery Status"/>
+        <column xsi:type="smallint" name="attempts" unsigned="true" nullable="false" default="0" comment="Delivery Attempts"/>
+        <column xsi:type="datetime" name="next_attempt_at" nullable="true" comment="Next Attempt in UTC"/>
+        <column xsi:type="varchar" name="failure" length="20" nullable="true" comment="Last Failure Category"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="delivery_id"/>
+        </constraint>
+        <constraint xsi:type="foreign" referenceId="KRAMKIT_CRON_OUTBOX_INCIDENT" table="kramkit_cron_incident_outbox" column="incident_id" referenceTable="kramkit_cron_incident" referenceColumn="incident_id" onDelete="CASCADE"/>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_CRON_OUTBOX_TRANSITION_CHANNEL">
+            <column name="incident_id"/>
+            <column name="event"/>
+            <column name="channel"/>
+        </constraint>
+        <index referenceId="KRAMKIT_CRON_OUTBOX_DUE" indexType="btree">
+            <column name="status"/>
+            <column name="next_attempt_at"/>
+        </index>
+    </table>
+    <table name="kramkit_cron_sample" resource="default" engine="innodb" comment="Background Activity Minute Samples and Hourly Peaks">
+        <column xsi:type="smallint" name="period" unsigned="true" nullable="false" comment="Bucket Width in Minutes"/>
+        <column xsi:type="int" name="bucket" unsigned="true" nullable="false" comment="UTC Bucket Unix Time"/>
+        <column xsi:type="int" name="observed_at" unsigned="true" nullable="false" comment="Latest Observation in UTC"/>
+        <column xsi:type="text" name="measurements" nullable="false" comment="Aggregate Gauges and Coverage"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="period"/>
+            <column name="bucket"/>
+        </constraint>
+    </table>
+    <table name="kramkit_cron_queue_replay" resource="default" engine="innodb" comment="Targeted Queue Replay Audit">
+        <column xsi:type="int" name="request_id" unsigned="true" nullable="false" identity="true" comment="Replay Request ID"/>
+        <column xsi:type="bigint" name="status_id" unsigned="true" nullable="false" comment="Original Queue Status ID"/>
+        <column xsi:type="bigint" name="message_id" unsigned="true" nullable="false" comment="Original Queue Message ID"/>
+        <column xsi:type="varchar" name="queue_name" length="255" nullable="false" comment="Original Queue Name"/>
+        <column xsi:type="varchar" name="topic_name" length="255" nullable="false" comment="Original Topic Name"/>
+        <column xsi:type="varchar" name="operation_id" length="128" nullable="false" comment="Handler Verified Operation ID"/>
+        <column xsi:type="varchar" name="operation_key" length="64" nullable="false" comment="Operation Deduplication Key"/>
+        <column xsi:type="int" name="admin_id" unsigned="true" nullable="false" comment="Requesting Admin ID"/>
+        <column xsi:type="varchar" name="outcome" length="12" nullable="false" comment="Replay Outcome"/>
+        <column xsi:type="varchar" name="failure" length="24" nullable="true" comment="Fixed Failure Category"/>
+        <column xsi:type="datetime" name="requested_at" nullable="false" comment="Requested in UTC"/>
+        <column xsi:type="datetime" name="finished_at" nullable="true" comment="Finished in UTC"/>
+        <constraint xsi:type="primary" referenceId="PRIMARY">
+            <column name="request_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_CRON_REPLAY_MESSAGE_ID">
+            <column name="message_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_CRON_REPLAY_STATUS_ID">
+            <column name="status_id"/>
+        </constraint>
+        <constraint xsi:type="unique" referenceId="KRAMKIT_CRON_REPLAY_OPERATION_KEY">
+            <column name="operation_key"/>
+        </constraint>
+        <index referenceId="KRAMKIT_CRON_REPLAY_ADMIN_REQUESTED" indexType="btree">
+            <column name="admin_id"/>
+            <column name="requested_at"/>
+        </index>
+    </table>
+</schema>

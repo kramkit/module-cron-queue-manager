@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="KramKit\CronQueueManager\Console\Command\Status">
+        <arguments>
+            <argument name="report" xsi:type="object">KramKit\CronQueueManager\Model\Report\Proxy</argument>
+            <argument name="trends" xsi:type="object">KramKit\CronQueueManager\Model\Trends\Proxy</argument>
+            <argument name="focus" xsi:type="object">KramKit\CronQueueManager\Model\Focus\Proxy</argument>
+            <argument name="bundle" xsi:type="object">KramKit\CronQueueManager\Model\IncidentBundle\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="KramKit\CronQueueManager\Console\Command\Collect">
+        <arguments>
+            <argument name="collector" xsi:type="object">KramKit\CronQueueManager\Model\Collector\Proxy</argument>
+        </arguments>
+    </type>
+    <type name="Magento\Framework\Console\CommandList">
+        <arguments>
+            <argument name="commands" xsi:type="array">
+                <item name="kramkit_cron_queue_collect" xsi:type="object">KramKit\CronQueueManager\Console\Command\Collect</item>
+                <item name="kramkit_cron_queue_status" xsi:type="object">KramKit\CronQueueManager\Console\Command\Status</item>
+            </argument>
+        </arguments>
+    </type>
+    <type name="Magento\Cron\Model\Schedule">
+        <plugin name="kramkit_cron_schedule_claim"
+                type="KramKit\CronQueueManager\Plugin\ScheduleClaim"/>
+    </type>
+</config>
