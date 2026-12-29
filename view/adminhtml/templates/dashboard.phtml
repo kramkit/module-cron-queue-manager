@@ -1,0 +1,430 @@
+<?php
+/** @var \KramKit\CronQueueManager\Block\Adminhtml\Dashboard $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$screen = $block->screen();
+$report = $screen['report'];
+$section = $screen['section'];
+$query = $section === 'incidents'
+    ? ['q' => $screen['search'], 'incident_status' => $screen['incident_status']]
+    : ['q' => $screen['search'], 'job' => $screen['job'], 'period' => $screen['period']];
+$searchLabel = $section === 'incidents' ? __('Search incident history') : __('Filter rows');
+$filtered = $screen['search'] !== '' || ($section === 'incidents' && $screen['incident_status'] !== 'all');
+$cleared = $section === 'incidents' ? [] : ['job' => $screen['job']];
+$trendFields = [
+    'running' => __('Running'), 'overdue' => __('Overdue'), 'max_start_delay_seconds' => __('Start delay (s)'),
+    'max_duration_seconds' => __('Duration (s)'), 'ready' => __('Ready'), 'processing' => __('Processing'),
+    'max_ready_age_seconds' => __('Ready age (s)'), 'subscriptions' => __('Subscriptions'), 'failed' => __('Failed'),
+    'findings' => __('Findings')
+];
+$peaks = [];
+if ($section === 'trends') {
+    foreach (array_keys($trendFields) as $metric) {
+        $peaks[$metric] = max([1, ...array_column(array_column($screen['rows'], 'gauges'), $metric)]);
+    }
+}
+$jobFields = ['schedule', 'last_start', 'last_success', 'next_run', 'running', 'overdue', 'errors', 'missed'];
+$requestFields = ['requested_at', 'admin_id', 'job_code', 'source_id', 'replacement_id', 'status'];
+$refresh = $block->linkTo($section, $query + ['p' => $screen['page']]);
+$headings = [
+    'incidents' => [__('Workload'), __('Signal'), __('Owner'), __('Opened'), __('Recovered'),
+        __('Delivery'), __('Acknowledgement')],
+    'workflows' => [__('Workflow'), __('Scope / Owner'), __('Source'), __('Evidence'),
+        __('Last verified result'), __('Verify')],
+    'topology' => [__('Type'), __('Connection'), __('Topic'), __('Exchange'), __('Binding'), __('Destination'),
+        __('Consumer'), __('Handlers'), __('Status')],
+    'trends' => [__('UTC bucket'), __('Samples'), ...array_values($trendFields), __('Coverage')],
+    'findings' => [__('Workload'), __('Evidence'), __('Next check')],
+    'jobs' => [__('Job / Group'), __('Schedule'), __('Last start'), __('Last success'), __('Next pending'),
+        __('Running'), __('Overdue'), __('Errors'), __('Missed')],
+    'queues' => [__('Queue / Transport'), __('Consumers'), __('Included in cron runner'), __('Ready'),
+        __('Of which retry'), __('Oldest ready'), __('Processing'), __('Oldest processing'), __('Failed'),
+        __('Broker sample'), __('Subscriptions'), __('Acknowledged / s'), __('Published / s')],
+    'history' => [__('Run'), __('Job'), __('Status'), __('Scheduled'), __('Started'), __('Finished'),
+        __('Start delay'), __('Duration'), __('Execution'), __('Recovery')],
+    'requests' => [
+        __('Requested'), __('Admin ID'), __('Job'), __('Missed run'), __('Replacement'), __('Current status')
+    ],
+];
+$notes = [
+    'workflows' => __('Ownership labels describe the deployment. Source counts cover all stores.'),
+    'incidents' => __('Open incidents appear first. Acknowledging records a reason and keeps the incident open.'),
+    'topology' => __('Resolved Magento configuration. Verify broker bindings separately.'),
+    'trends' => __('Bars compare the visible rows. Hourly values are peaks. Partial counts are lower bounds.'),
+    'findings' => __('Check the affected job or queue to inspect the evidence.'),
+    'jobs' => __('Errors and misses cover 24 hours. Open a job to review its schedule and overrides.'),
+    'queues' => __('Ready includes retries. Age starts at the last update. Runner inclusion shows configuration.'),
+    'history' => __('Up to 100 runs, with recent activity first. Only approved missed runs can be rescheduled.'),
+    'requests' => __('Latest 25 requests. The collector preserves observed terminal outcomes.'),
+];
+$age = static function (?int $seconds) {
+    if ($seconds === null) {
+        return '—';
+    }
+    return $seconds < 60 ? __('%1 s', $seconds) : __('%1 min', intdiv($seconds, 60));
+};
+$number = static fn (?int $exact, int $seen) => $exact ?? ($seen ? __('At least %1', $seen) : '—');
+?>
+<div class="kkcq" data-section="<?= $escaper->escapeHtmlAttr($section) ?>">
+    <div class="kkcq-line">
+        <span><?= $escaper->escapeHtml(__('All stores · %1 UTC', $report['observed_at'])) ?></span>
+        <a href="<?= $escaper->escapeUrl($block->linkTo('trends')) ?>">
+            <?= $escaper->escapeHtml($screen['last_collection'] === null
+                ? __('No collection recorded')
+                : __('Collected %1 ago', $age(max(0, time() - $screen['last_collection'])))) ?>
+        </a>
+        <?php if ($screen['health'] !== null): ?>
+            <a href="<?= $escaper->escapeUrl($block->getUrl('kkhealth/report/index')) ?>">
+                <?= $escaper->escapeHtml($screen['health'] ? __(
+                    'Store Health · %1 critical, %2 warnings · %3',
+                    $screen['health']['critical'],
+                    $screen['health']['warning'],
+                    $screen['health']['created_at']
+                ) : __('Store Health')) ?>
+            </a>
+        <?php endif; ?>
+        <a class="action-default" href="<?= $escaper->escapeUrl($refresh) ?>">
+            <?= $escaper->escapeHtml(__('Refresh')) ?>
+        </a>
+    </div>
+    <div class="kkcq-metrics">
+        <?php foreach ([
+            [(string)__('Findings'), count($report['findings']), 'findings', []],
+            [(string)__('Last cron start'), $report['last_start'] ?? __('Unknown'), 'history', []],
+            [(string)__('Last consumers_runner success'), $report['runner_success'] ?? __('Unknown'),
+                'history', ['job' => 'consumers_runner']],
+            [(string)__('Queues'), count($report['queues']['queues']), 'queues', []],
+        ] as [$label, $value, $target, $filters]): ?>
+            <a href="<?= $escaper->escapeUrl($block->linkTo($target, $filters)) ?>">
+                <?= $escaper->escapeHtml($label) ?>
+                <strong><?= $escaper->escapeHtml($value) ?></strong>
+            </a>
+        <?php endforeach; ?>
+    </div>
+    <?php if ($report['coverage']): ?>
+        <div class="kkcq-coverage">
+            <?php foreach ($report['coverage'] as $message): ?>
+                <div><?= $escaper->escapeHtml($message) ?></div>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+    <nav class="kkcq-tabs" aria-label="<?= $escaper->escapeHtmlAttr(__('Background activity')) ?>">
+        <?php foreach ($block->sections() as $key => $label): ?>
+            <a href="<?= $escaper->escapeUrl($block->linkTo($key)) ?>"
+               <?php if ($section === $key): ?>aria-current="page"<?php endif; ?>>
+                <?= $escaper->escapeHtml($label) ?>
+            </a>
+        <?php endforeach; ?>
+        <?php if ($screen['replay']): ?>
+            <a href="<?= $escaper->escapeUrl($block->getUrl('kkcronqueue/replay/index')) ?>">
+                <?= $escaper->escapeHtml(__('Queue replay')) ?>
+            </a>
+        <?php endif; ?>
+    </nav>
+    <?php if ($section === 'trends'): ?>
+        <div class="kkcq-line">
+            <?php foreach ([1 => __('Minute samples'), 60 => __('Hourly peaks')] as $period => $label): ?>
+                <a href="<?= $escaper->escapeUrl($block->linkTo('trends', ['period' => $period])) ?>"
+                   <?php if ($screen['period'] === $period): ?>aria-current="page"<?php endif; ?>>
+                    <?= $escaper->escapeHtml($label) ?>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+    <p><?= $escaper->escapeHtml($notes[$section]) ?></p>
+    <?php if ($screen['timeline']): ?>
+        <p><?= $escaper->escapeHtml(__(
+            'Execution bars share a UTC axis from %1 to %2. Running intervals extend to the observation time.',
+            $screen['timeline']['from'],
+            $screen['timeline']['to']
+        )) ?></p>
+    <?php endif; ?>
+    <?php if ($screen['job'] !== ''): ?>
+        <p><strong><?= $escaper->escapeHtml($screen['job']) ?></strong>
+            <a href="<?= $escaper->escapeUrl($block->linkTo('history')) ?>">
+                <?= $escaper->escapeHtml(__('All jobs')) ?>
+            </a>
+        </p>
+    <?php endif; ?>
+    <div class="kkcq-line">
+        <form method="get" action="<?= $escaper->escapeUrl($block->linkTo($section)) ?>">
+            <?php if ($section === 'incidents'): ?>
+                <label for="kkcq-incident-status"><?= $escaper->escapeHtml(__('Status')) ?></label>
+                <select class="admin__control-select" id="kkcq-incident-status" name="incident_status">
+                    <?php foreach ($block->incidentStatuses() as $status => $label): ?>
+                        <option value="<?= $escaper->escapeHtmlAttr($status) ?>"
+                            <?php if ($screen['incident_status'] === $status): ?> selected<?php endif; ?>>
+                            <?= $escaper->escapeHtml($label) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            <?php else: ?>
+                <input type="hidden" name="period" value="<?= (int)$screen['period'] ?>"/>
+                <input type="hidden" name="job" value="<?= $escaper->escapeHtmlAttr($screen['job']) ?>"/>
+            <?php endif; ?>
+            <input class="admin__control-text" name="q" type="search" maxlength="255"
+                   placeholder="<?= $escaper->escapeHtmlAttr($searchLabel) ?>"
+                   aria-label="<?= $escaper->escapeHtmlAttr($searchLabel) ?>"
+                   value="<?= $escaper->escapeHtmlAttr($screen['search']) ?>"/>
+            <button type="submit"><?= $escaper->escapeHtml(__('Filter')) ?></button>
+            <?php if ($filtered): ?>
+                <a href="<?= $escaper->escapeUrl($block->linkTo($section, $cleared)) ?>">
+                    <?= $escaper->escapeHtml(__('Clear filter')) ?>
+                </a>
+            <?php endif; ?>
+        </form>
+        <div>
+            <?= $escaper->escapeHtml(__('%1 results', $screen['total'])) ?>
+            <?php if ($section === 'incidents' && $screen['pages'] > 1): ?>
+                · <?= $escaper->escapeHtml(__('Page %1 of %2', $screen['page'], $screen['pages'])) ?>
+            <?php endif; ?>
+            <?php if ($screen['page'] > 1): ?>
+                <a href="<?= $escaper->escapeUrl($block->linkTo($section, $query + ['p' => $screen['page'] - 1])) ?>">
+                    <?= $escaper->escapeHtml(__('Previous')) ?>
+                </a>
+            <?php endif; ?>
+            <?php if ($screen['page'] < $screen['pages']): ?>
+                <a href="<?= $escaper->escapeUrl($block->linkTo($section, $query + ['p' => $screen['page'] + 1])) ?>">
+                    <?= $escaper->escapeHtml(__('Next')) ?>
+                </a>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php if (!$screen['rows']): ?>
+        <p class="kkcq-empty"><?= $escaper->escapeHtml($section === 'findings' && $screen['search'] === ''
+            ? __('No findings in the available data.') : __('No matching records.')) ?></p>
+    <?php else: ?>
+        <div class="kkcq-scroll" tabindex="0" role="region"
+             aria-label="<?= $escaper->escapeHtmlAttr($block->sections()[$section]) ?>">
+            <table class="data-grid">
+                <thead><tr>
+                    <?php foreach ($headings[$section] as $heading): ?>
+                        <th class="data-grid-th" scope="col"><?= $escaper->escapeHtml($heading) ?></th>
+                    <?php endforeach; ?>
+                </tr></thead>
+                <tbody>
+                <?php foreach ($screen['rows'] as $index => $row): ?>
+                    <tr>
+                    <?php if ($section === 'findings'): ?>
+                        <?php
+                        $queue = in_array($row['type'], [
+                            'processing', 'backlog', 'failed', 'unmapped', 'db_parallelism',
+                            'broker_ready', 'broker_processing'
+                        ], true);
+                        $url = $queue ? $block->linkTo('queues', ['q' => $row['subject']])
+                            : $block->linkTo('history', $row['type'] === 'quiet' ? [] : ['job' => $row['subject']]);
+                        ?>
+                        <td>
+                            <a href="<?= $escaper->escapeUrl($url) ?>"><?= $escaper->escapeHtml($row['subject']) ?></a>
+                        </td>
+                        <td><?= $escaper->escapeHtml($row['evidence']) ?></td>
+                        <td><?= $escaper->escapeHtml($row['check']) ?></td>
+                    <?php elseif ($section === 'jobs'): ?>
+                        <td>
+                            <a href="<?= $escaper->escapeUrl($block->linkTo('history', ['job' => $row['code']])) ?>">
+                                <?= $escaper->escapeHtml($row['code']) ?>
+                            </a>
+                            <small>
+                                <?= $escaper->escapeHtml(implode(', ', $row['groups']) ?: __('Unregistered')) ?>
+                            </small>
+                            <?php if (isset($row['control'])): ?>
+                                <small><?= $escaper->escapeHtml($row['control']) ?></small>
+                            <?php endif; ?>
+                            <?php if (count($row['groups']) === 1): ?>
+                                <?php $url = $block->getUrl('kkcronqueue/schedule/index', [
+                                    '_query' => ['job' => $row['code']]
+                                ]); ?>
+                                <a href="<?= $escaper->escapeUrl($url) ?>">
+                                    <?= $escaper->escapeHtml(__('Review schedule')) ?>
+                                </a>
+                            <?php endif; ?>
+                        </td>
+                        <?php foreach ($jobFields as $field): ?>
+                            <td><?= $escaper->escapeHtml($row[$field] ?? '—') ?></td>
+                        <?php endforeach; ?>
+                    <?php elseif ($section === 'queues'): ?>
+                        <td>
+                            <?= $escaper->escapeHtml($row['name']) ?>
+                            <small><?= $escaper->escapeHtml($row['policy_id'] ?? $row['transport']) ?></small>
+                            <a href="<?= $escaper->escapeUrl($block->linkTo('topology', ['q' => $row['name']])) ?>">
+                                <?= $escaper->escapeHtml(__('Trace route')) ?>
+                            </a>
+                        </td>
+                        <?php foreach (['consumers', 'cron_consumers'] as $field): ?>
+                            <td>
+                                <?php if ($field === 'cron_consumers' && $row['consumers']
+                                    && $row['consumers'] === $row[$field]): ?>
+                                    <?= $escaper->escapeHtml(__('All')) ?>
+                                <?php else: ?>
+                                    <?php foreach ($row[$field] ?: ['—'] as $consumer): ?>
+                                        <div><?= $escaper->escapeHtml($consumer) ?></div>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </td>
+                        <?php endforeach; ?>
+                        <td><?= $escaper->escapeHtml($number($row['ready'], $row['ready_observed'])) ?></td>
+                        <td><?= $escaper->escapeHtml($row['retry'] ?? '—') ?></td>
+                        <td><?= $escaper->escapeHtml($age($row['oldest_ready_seconds'])) ?></td>
+                        <td><?= $escaper->escapeHtml($row['processing'] ?? '—') ?></td>
+                        <td><?= $escaper->escapeHtml($age($row['oldest_processing_seconds'])) ?></td>
+                        <td><?= $escaper->escapeHtml($number($row['failed'], $row['failed_observed'])) ?></td>
+                        <td>
+                            <?php if (isset($row['broker'])): ?>
+                                <?= $escaper->escapeHtml($row['broker']['status']) ?>
+                                <small><?= $escaper->escapeHtml($age($row['broker']['age_seconds'])) ?></small>
+                                <small><?= $escaper->escapeHtml($row['broker']['last_failure'] ?? '') ?></small>
+                            <?php else: ?>—<?php endif; ?>
+                        </td>
+                        <?php foreach (['subscribers', 'acknowledgement_rate', 'publish_rate'] as $metric): ?>
+                            <td><?= $escaper->escapeHtml($row['broker']['signals'][$metric]['value'] ?? '—') ?></td>
+                        <?php endforeach; ?>
+                    <?php elseif ($section === 'topology'): ?>
+                        <?php foreach (['kind', 'connection', 'topic', 'exchange', 'binding', 'destination',
+                            'consumer', 'handlers', 'status'] as $key): ?>
+                            <td><?= $escaper->escapeHtml(is_array($row[$key])
+                                ? implode(', ', $row[$key]) : ($row[$key] ?? '—')) ?></td>
+                        <?php endforeach; ?>
+                    <?php elseif ($section === 'workflows'): ?>
+                        <td><strong><?= $escaper->escapeHtml($row['name']) ?></strong></td>
+                        <td><?= $escaper->escapeHtml($row['scope']) ?>
+                            <small><?= $escaper->escapeHtml($row['owner'] ?? __('Unassigned')) ?></small>
+                        </td>
+                        <td>
+                            <?php $url = $row['kind'] === 'queue'
+                                ? $block->linkTo('queues', ['q' => $row['subject']])
+                                : $block->linkTo('history', ['job' => $row['subject']]); ?>
+                            <a href="<?= $escaper->escapeUrl($url) ?>"><?= $escaper->escapeHtml($row['subject']) ?></a>
+                            <small><?= $escaper->escapeHtml($row['connection'] ?? '') ?></small>
+                        </td>
+                        <td><?= $escaper->escapeHtml($row['evidence']) ?>
+                            <?php if ($row['registry_checked']): ?>
+                                <small><?= $escaper->escapeHtml(__('Registry checked')) ?></small>
+                            <?php endif; ?>
+                        </td>
+                        <td>
+                            <?= $escaper->escapeHtml($row['completed_at'] ?? __('Completion unverified')) ?>
+                            <?php if ($row['deadline_minutes'] !== null): ?>
+                                <small>
+                                    <?= $escaper->escapeHtml(__('Target %1 min', $row['deadline_minutes'])) ?>
+                                </small>
+                            <?php endif; ?>
+                            <?php if ($row['late'] !== null): ?>
+                                <strong><?= $escaper->escapeHtml($row['late']
+                                    ? __('Past target') : __('Within target')) ?></strong>
+                            <?php endif; ?>
+                        </td>
+                        <td><?= $escaper->escapeHtml($row['check']) ?></td>
+                    <?php elseif ($section === 'trends'): ?>
+                        <td><?= $escaper->escapeHtml($row['time']) ?></td>
+                        <td><?= (int)($row['gauges']['samples'] ?? 1) ?></td>
+                        <?php foreach ($trendFields as $metric => $label): ?>
+                            <td>
+                            <?php if (isset($row['gauges'][$metric])): ?>
+                                <?= (int)$row['gauges'][$metric] ?>
+                                <meter aria-label="<?= $escaper->escapeHtmlAttr($label) ?>"
+                                       value="<?= (int)$row['gauges'][$metric] ?>"
+                                       max="<?= (int)$peaks[$metric] ?>"></meter>
+                            <?php else: ?>—<?php endif; ?>
+                            </td>
+                        <?php endforeach; ?>
+                        <td><?= $escaper->escapeHtml($row['gauges']['partial'] ? __('Partial') : __('Full')) ?></td>
+                    <?php elseif ($section === 'incidents'): ?>
+                        <td><?= $escaper->escapeHtml($row['subject']) ?>
+                            <small><?= $escaper->escapeHtml($row['kind']) ?> #<?= (int)$row['incident_id'] ?></small>
+                        </td>
+                        <?php foreach (['signal', 'owner', 'opened_at', 'recovered_at'] as $field): ?>
+                            <td><?= $escaper->escapeHtml($row[$field] ?? '—') ?></td>
+                        <?php endforeach; ?>
+                        <td>
+                            <?php foreach ($row['deliveries'] as $status => $count): ?>
+                                <div><?= $escaper->escapeHtml($status) ?> (<?= (int)$count ?>)</div>
+                            <?php endforeach; ?>
+                        </td>
+                        <td>
+                            <?php if ($row['acknowledged_at']): ?>
+                                <?= $escaper->escapeHtml($row['acknowledged_at']) ?>
+                                #<?= (int)$row['acknowledged_by'] ?>
+                                <small><?= $escaper->escapeHtml($row['reason']) ?></small>
+                            <?php elseif (!$row['recovered_at'] && $screen['acknowledge']): ?>
+                                <?php $url = $block->getUrl('kkcronqueue/incident/acknowledge'); ?>
+                                <form method="post" action="<?= $escaper->escapeUrl($url) ?>">
+                                    <input type="hidden" name="form_key"
+                                           value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+                                    <input type="hidden" name="incident_id" value="<?= (int)$row['incident_id'] ?>"/>
+                                    <input type="hidden" name="p" value="<?= (int)$screen['page'] ?>"/>
+                                    <input type="hidden" name="q"
+                                           value="<?= $escaper->escapeHtmlAttr($screen['search']) ?>"/>
+                                    <input type="hidden" name="incident_status"
+                                           value="<?= $escaper->escapeHtmlAttr($screen['incident_status']) ?>"/>
+                                    <label><?= $escaper->escapeHtml(__('Reason')) ?>
+                                        <input name="reason" maxlength="500" required class="admin__control-text"/>
+                                    </label>
+                                    <button type="submit"><?= $escaper->escapeHtml(__('Acknowledge')) ?></button>
+                                </form>
+                            <?php else: ?>—<?php endif; ?>
+                        </td>
+                    <?php elseif ($section === 'history'): ?>
+                        <td>#<?= (int)$row['id'] ?></td>
+                        <td><?= $escaper->escapeHtml($row['code']) ?></td>
+                        <td><span class="kkcq-status" data-state="<?= $escaper->escapeHtmlAttr($row['status']) ?>">
+                            <?= $escaper->escapeHtml($row['status']) ?>
+                        </span></td>
+                        <?php foreach (['scheduled', 'started', 'finished'] as $field): ?>
+                            <td><?= $escaper->escapeHtml($row[$field] ?? '—') ?></td>
+                        <?php endforeach; ?>
+                        <td><?= $escaper->escapeHtml($age($row['delay'])) ?></td>
+                        <td><?= $escaper->escapeHtml($age($row['duration'])) ?></td>
+                        <td>
+                            <?php if (isset($screen['timeline']['bars'][$index])): ?>
+                                <?php $bar = $screen['timeline']['bars'][$index]; ?>
+                                <svg aria-hidden="true" class="kkcq-axis" viewBox="0 0 1000 12"
+                                     preserveAspectRatio="none"
+                                     data-run="<?= $escaper->escapeHtmlAttr($row['status']) ?>">
+                                    <rect x="<?= (int)$bar['offset'] ?>" y="0" width="<?= (int)$bar['width'] ?>"
+                                          height="12"/>
+                                </svg>
+                            <?php else: ?>—<?php endif; ?>
+                        </td>
+                        <td>
+                            <?php if ($row['requested']): ?>
+                                <a href="<?= $escaper->escapeUrl($block->linkTo('requests', ['q' => $row['code']])) ?>">
+                                    <?= $escaper->escapeHtml(__('View requests')) ?>
+                                </a>
+                            <?php elseif ($block->canRecover($row)): ?>
+                                <details>
+                                    <summary><?= $escaper->escapeHtml(__('Review')) ?></summary>
+                                    <?php $action = $block->getUrl('kkcronqueue/dashboard/recover'); ?>
+                                    <form method="post" action="<?= $escaper->escapeUrl($action) ?>">
+                                        <input type="hidden" name="form_key"
+                                               value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>"/>
+                                        <?php $hash = $block->fingerprint($row['code']); ?>
+                                        <input type="hidden" name="definition"
+                                               value="<?= $escaper->escapeHtmlAttr($hash) ?>"/>
+                                        <input type="hidden" name="source_id" value="<?= (int)$row['id'] ?>"/>
+                                        <input type="hidden" name="code"
+                                               value="<?= $escaper->escapeHtmlAttr($row['code']) ?>"/>
+                                        <label>
+                                            <input type="checkbox" name="confirm" value="1" required/>
+                                            <?= $escaper->escapeHtml(__(
+                                                'I checked for duplicate side effects. Queue one new run of %1.',
+                                                $row['code']
+                                            )) ?>
+                                        </label>
+                                        <button type="submit">
+                                            <?= $escaper->escapeHtml(__('Schedule replacement')) ?>
+                                        </button>
+                                    </form>
+                                </details>
+                            <?php else: ?>—<?php endif; ?>
+                        </td>
+                    <?php else: ?>
+                        <?php foreach ($requestFields as $field): ?>
+                            <td><?= $escaper->escapeHtml($row[$field] ?? __('Unavailable')) ?></td>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>

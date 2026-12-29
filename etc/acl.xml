@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:framework:Acl/etc/acl.xsd">
+    <acl>
+        <resources>
+            <resource id="Magento_Backend::admin">
+                <resource id="Magento_Backend::system">
+                    <resource id="Magento_Backend::tools">
+                        <resource id="KramKit_CronQueueManager::manager" title="Cron &amp; Queue Manager" translate="title" sortOrder="70">
+                            <resource id="KramKit_CronQueueManager::view" title="View background activity for all stores" translate="title"/>
+                            <resource id="KramKit_CronQueueManager::recover" title="Schedule a replacement for a missed job" translate="title"/>
+                            <resource id="KramKit_CronQueueManager::schedule" title="Override a cron job schedule" translate="title"/>
+                            <resource id="KramKit_CronQueueManager::pause" title="Pause a cron job" translate="title"/>
+                            <resource id="KramKit_CronQueueManager::resume" title="Resume a cron job" translate="title"/>
+                            <resource id="KramKit_CronQueueManager::restore" title="Restore a cron job source schedule" translate="title"/>
+                            <resource id="KramKit_CronQueueManager::acknowledge" title="Acknowledge incidents" translate="title"/>
+                            <resource id="KramKit_CronQueueManager::replay" title="Replay a verified failed delivery" translate="title"/>
+                        </resource>
+                    </resource>
+                </resource>
+            </resource>
+        </resources>
+    </acl>
+</config>

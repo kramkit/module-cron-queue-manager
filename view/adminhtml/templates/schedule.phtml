@@ -1,0 +1,325 @@
+<?php
+/** @var \KramKit\CronQueueManager\Block\Adminhtml\Schedule $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$screen = $block->screen();
+$definition = $screen['definition'] ?? null;
+$policy = $screen['policy'] ?? null;
+$preview = $screen['preview'] ?? null;
+?>
+<div class="kk-cron-schedule">
+    <p><a href="<?= $escaper->escapeUrl($block->getUrl('kkcronqueue/dashboard/index', ['section' => 'jobs'])) ?>">
+        <?= $escaper->escapeHtml(__('Back to cron jobs')) ?>
+    </a></p>
+    <?php if (isset($screen['error'])): ?>
+        <div class="message message-error" role="alert">
+            <?= $escaper->escapeHtml($screen['error']) ?>
+        </div>
+    <?php endif; ?>
+    <?php if ($definition !== null): ?>
+        <h2><?= $escaper->escapeHtml($screen['code']) ?></h2>
+        <dl class="kk-cron-schedule__properties">
+            <dt><?= $escaper->escapeHtml(__('Cron group')) ?></dt>
+            <dd><?= $escaper->escapeHtml($definition['group']) ?></dd>
+            <dt><?= $escaper->escapeHtml(__('Handler')) ?></dt>
+            <dd><code><?= $escaper->escapeHtml($definition['handler']) ?></code></dd>
+            <dt><?= $escaper->escapeHtml(__('Source expression')) ?></dt>
+            <dd>
+                <code><?= $escaper->escapeHtml($definition['source'] ?? __('Unavailable')) ?></code>
+                <?php if ($definition['source_path'] !== null): ?>
+                    <span><?= $escaper->escapeHtml($definition['source_path']) ?></span>
+                <?php endif; ?>
+            </dd>
+            <dt><?= $escaper->escapeHtml(__('Override')) ?></dt>
+            <dd><code><?= $escaper->escapeHtml($policy['expression'] ?? __('None')) ?></code></dd>
+            <dt><?= $escaper->escapeHtml(__('Effective expression')) ?></dt>
+            <dd><code><?= $escaper->escapeHtml($screen['effective'] ?? __('Unavailable')) ?></code></dd>
+            <dt><?= $escaper->escapeHtml(__('Native generation window')) ?></dt>
+            <dd><?= $escaper->escapeHtml(__('%1 minutes ahead', $definition['ahead'])) ?></dd>
+        </dl>
+
+        <?php if ($screen['drifted']): ?>
+            <div class="message message-warning">
+                <?= $escaper->escapeHtml(
+                    __('Magento cron configuration changed. The job is on hold pending a reviewed restore.')
+                ) ?>
+            </div>
+        <?php elseif (!empty($policy['paused'])): ?>
+            <div class="message message-notice"><?= $escaper->escapeHtml(__('This cron job is paused.')) ?></div>
+        <?php elseif (!$definition['enabled'] || $screen['held']): ?>
+            <div class="message message-warning">
+                <?= $escaper->escapeHtml(__('Deployment settings currently prevent scheduling this job.')) ?>
+            </div>
+        <?php endif; ?>
+
+        <?php
+        $times = $screen['effective_occurrences'] ?: $screen['source_occurrences'];
+        $caption = $screen['effective_occurrences'] ? __('Next effective occurrences') : __('Source occurrences');
+        ?>
+        <?php if ($times): ?>
+            <div class="kk-cron-schedule__scroll">
+                <table class="data-grid">
+                    <caption><?= $escaper->escapeHtml($caption) ?></caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">
+                                <?= $escaper->escapeHtml(__('Scheduler time (%1)', $definition['timezone'])) ?>
+                            </th>
+                            <th scope="col">
+                                <?= $escaper->escapeHtml(__('Operator time (%1)', $screen['operator'])) ?>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($times as $time): ?>
+                        <tr>
+                            <td><?= $escaper->escapeHtml($block->formattedTime($time, $definition['timezone'])) ?></td>
+                            <td><?= $escaper->escapeHtml($block->formattedTime($time, $screen['operator'])) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+
+        <form method="get" action="<?= $escaper->escapeUrl($block->getUrl('kkcronqueue/schedule/index')) ?>"
+              class="kk-cron-schedule__form">
+            <input type="hidden" name="job" value="<?= $escaper->escapeHtmlAttr($screen['code']) ?>">
+            <div>
+                <label for="kk-cron-timezone"><?= $escaper->escapeHtml(__('Operator timezone')) ?></label>
+                <input class="admin__control-text" type="text" name="timezone" id="kk-cron-timezone"
+                       aria-describedby="kk-cron-timezone-help" required maxlength="64"
+                       value="<?= $escaper->escapeHtmlAttr($screen['operator']) ?>">
+                <small id="kk-cron-timezone-help">
+                    <?= $escaper->escapeHtml(__('For example, Europe/Amsterdam or UTC.')) ?>
+                </small>
+            </div>
+            <?php if ($screen['actions']): ?>
+                <div>
+                    <label for="kk-cron-operation"><?= $escaper->escapeHtml(__('Action')) ?></label>
+                    <select class="admin__control-select" name="operation" id="kk-cron-operation">
+                        <option value=""><?= $escaper->escapeHtml(__('View schedule')) ?></option>
+                        <?php foreach ($screen['actions'] as $action): ?>
+                            <option value="<?= $escaper->escapeHtmlAttr($action) ?>"
+                                <?= $action === $screen['action'] ? 'selected' : '' ?>>
+                                <?= $escaper->escapeHtml($block->actionLabel($action)) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php if (in_array('schedule', $screen['actions'], true)): ?>
+                    <?php $expression = $screen['input'] ?: ($policy['expression'] ?? ''); ?>
+                    <div>
+                        <label for="kk-cron-expression"><?= $escaper->escapeHtml(__('Override expression')) ?></label>
+                        <input class="admin__control-text" type="text" name="expression" id="kk-cron-expression"
+                               aria-describedby="kk-cron-expression-help" maxlength="255"
+                               value="<?= $escaper->escapeHtmlAttr($expression) ?>">
+                        <small id="kk-cron-expression-help">
+                            <?= $escaper->escapeHtml(__('Five cron fields. Used only for Override schedule.')) ?>
+                        </small>
+                    </div>
+                <?php endif; ?>
+            <?php endif; ?>
+            <button type="submit" class="action-secondary"><?= $escaper->escapeHtml(__('Preview')) ?></button>
+        </form>
+
+        <?php if ($preview !== null): ?>
+            <section aria-labelledby="kk-cron-change-review">
+                <h3 id="kk-cron-change-review"><?= $escaper->escapeHtml($block->actionLabel($preview['action'])) ?></h3>
+                <?php if ($preview['blocker'] !== null): ?>
+                    <div class="message message-warning" role="alert">
+                        <?= $escaper->escapeHtml($preview['blocker']) ?>
+                    </div>
+                <?php endif; ?>
+                <p>
+                    <?= $escaper->escapeHtml(
+                        $preview['expression'] === null
+                            ? __('Magento will hold this job.')
+                            : __('The proposed effective expression is %1.', $preview['expression'])
+                    ) ?>
+                </p>
+                <?php if ($preview['times']): ?>
+                    <div class="kk-cron-schedule__scroll">
+                        <table class="data-grid">
+                            <caption><?= $escaper->escapeHtml(__('Next proposed occurrences')) ?></caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">
+                                        <?= $escaper->escapeHtml(__('Scheduler time (%1)', $definition['timezone'])) ?>
+                                    </th>
+                                    <th scope="col">
+                                        <?= $escaper->escapeHtml(__('Operator time (%1)', $screen['operator'])) ?>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php foreach ($preview['times'] as $time): ?>
+                                <tr>
+                                    <td>
+                                        <?= $escaper->escapeHtml(
+                                            $block->formattedTime($time, $definition['timezone'])
+                                        ) ?>
+                                    </td>
+                                    <td>
+                                        <?= $escaper->escapeHtml($block->formattedTime($time, $screen['operator'])) ?>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                    <?php if ($preview['sample'] > 0): ?>
+                        <p><?= $escaper->escapeHtml(__(
+                            'The longest of %1 retained successful runs took %2 seconds. '
+                            . 'The shortest interval in this preview is %3 seconds.',
+                            $preview['sample'],
+                            $preview['max_duration'],
+                            $preview['shortest_gap']
+                        )) ?></p>
+                        <?php if ($preview['max_duration'] > $preview['shortest_gap']): ?>
+                            <div class="message message-warning">
+                                <?= $escaper->escapeHtml(
+                                    __('A job of that duration could still be running when the next occurrence is due.')
+                                ) ?>
+                            </div>
+                        <?php endif; ?>
+                    <?php else: ?>
+                        <p>
+                            <?= $escaper->escapeHtml(
+                                __('Overlap estimate unavailable. No successful durations are retained.')
+                            ) ?>
+                        </p>
+                    <?php endif; ?>
+                <?php endif; ?>
+
+                <?php if (!empty($preview['missed'])): ?>
+                    <div class="message message-warning">
+                        <p><?= $escaper->escapeHtml(__(
+                            'Restoring the schedule will mark %1 due entries as Missed. '
+                            . 'These runs will stay in history and will not execute.',
+                            count($preview['missed'])
+                        )) ?></p>
+                        <ul>
+                            <?php foreach ($preview['missed'] as $row): ?>
+                                <li><?= $escaper->escapeHtml(__(
+                                    '#%1 scheduled for %2 UTC',
+                                    $row['schedule_id'],
+                                    $row['scheduled_at']
+                                )) ?></li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </div>
+                <?php endif; ?>
+                <?php if ($preview['affected']): ?>
+                    <div class="kk-cron-schedule__scroll">
+                        <table class="data-grid">
+                            <caption>
+                                <?= $escaper->escapeHtml(__('Future pending entries selected for removal')) ?>
+                            </caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col"><?= $escaper->escapeHtml(__('Schedule ID')) ?></th>
+                                    <th scope="col"><?= $escaper->escapeHtml(__('Scheduled at (UTC)')) ?></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            <?php foreach ($preview['affected'] as $row): ?>
+                                <tr>
+                                    <td><?= $escaper->escapeHtml($row['schedule_id']) ?></td>
+                                    <td><?= $escaper->escapeHtml($row['scheduled_at']) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php else: ?>
+                    <p><?= $escaper->escapeHtml(__('No future pending entries are selected for removal.')) ?></p>
+                <?php endif; ?>
+
+                <p>
+                    <?= $escaper->escapeHtml(
+                        __('Restore source schedule removes an override. Resume job clears a pause.')
+                    ) ?>
+                </p>
+                <?php if (isset($screen['token'])): ?>
+                    <form method="post" action="<?= $escaper->escapeUrl($block->actionUrl($preview['action'])) ?>"
+                          class="kk-cron-schedule__confirmation">
+                        <input type="hidden" name="form_key"
+                               value="<?= $escaper->escapeHtmlAttr($block->getFormKey()) ?>">
+                        <input type="hidden" name="job" value="<?= $escaper->escapeHtmlAttr($screen['code']) ?>">
+                        <input type="hidden" name="review" value="<?= $escaper->escapeHtmlAttr($screen['token']) ?>">
+                        <label><input name="confirm" type="checkbox" value="1" required>
+                            <?= $escaper->escapeHtml(!empty($preview['missed'])
+                                ? __('I approve marking the listed due runs as Missed and removing listed future runs.')
+                                : __('I reviewed the proposed action and affected entries.')) ?>
+                        </label>
+                        <button type="submit" class="action-primary">
+                            <?= $escaper->escapeHtml($block->actionLabel($preview['action'])) ?>
+                        </button>
+                    </form>
+                <?php endif; ?>
+            </section>
+        <?php endif; ?>
+
+        <section aria-labelledby="kk-cron-action-history">
+            <h3 id="kk-cron-action-history"><?= $escaper->escapeHtml(__('Scheduling action history')) ?></h3>
+            <?php if ($screen['history']): ?>
+                <div class="kk-cron-schedule__scroll">
+                    <table class="data-grid">
+                        <thead>
+                            <tr>
+                                <th scope="col"><?= $escaper->escapeHtml(__('Completed (UTC)')) ?></th>
+                                <th scope="col"><?= $escaper->escapeHtml(__('Action')) ?></th>
+                                <th scope="col"><?= $escaper->escapeHtml(__('Admin ID')) ?></th>
+                                <th scope="col"><?= $escaper->escapeHtml(__('Previous override')) ?></th>
+                                <th scope="col"><?= $escaper->escapeHtml(__('Accepted override')) ?></th>
+                                <th scope="col"><?= $escaper->escapeHtml(__('Removed pending entries')) ?></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($screen['history'] as $event): ?>
+                            <?php $entries = json_decode($event['affected_rows'], true) ?: []; ?>
+                            <tr>
+                                <td><?= $escaper->escapeHtml($event['completed_at']) ?></td>
+                                <td><?= $escaper->escapeHtml($block->actionLabel($event['action'])) ?></td>
+                                <td><?= $escaper->escapeHtml($event['admin_id']) ?></td>
+                                <td>
+                                    <code><?= $escaper->escapeHtml($event['before_expression'] ?? __('None')) ?></code>
+                                </td>
+                                <td>
+                                    <code><?= $escaper->escapeHtml($event['after_expression'] ?? __('None')) ?></code>
+                                </td>
+                                <td>
+                                    <?php if ($entries): ?>
+                                        <details>
+                                            <summary>
+                                                <?= $escaper->escapeHtml(__('%1 entries', count($entries))) ?>
+                                            </summary>
+                                            <ul>
+                                                <?php foreach ($entries as $entry): ?>
+                                                    <li>
+                                                        <?= $escaper->escapeHtml(__(
+                                                            '#%1 at %2 UTC',
+                                                            $entry['schedule_id'],
+                                                            $entry['scheduled_at']
+                                                        )) ?>
+                                                        <?= $escaper->escapeHtml(($entry['effect'] ?? '') === 'missed'
+                                                            ? __('Marked missed') : __('Removed')) ?>
+                                                    </li>
+                                                <?php endforeach; ?>
+                                            </ul>
+                                        </details>
+                                    <?php else: ?>
+                                        <?= $escaper->escapeHtml(__('None')) ?>
+                                    <?php endif; ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <p><?= $escaper->escapeHtml(__('No scheduling changes have been recorded for this job.')) ?></p>
+            <?php endif; ?>
+        </section>
+    <?php endif; ?>
+</div>

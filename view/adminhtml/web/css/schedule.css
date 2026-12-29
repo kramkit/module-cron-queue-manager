@@ -1,0 +1,69 @@
+.kk-cron-schedule {
+    max-width: 120rem;
+}
+
+.kk-cron-schedule section,
+.kk-cron-schedule__form {
+    border-top: 1px solid #d6d6d6;
+    margin-top: 2.4rem;
+    padding-top: 1.8rem;
+}
+
+.kk-cron-schedule__properties {
+    display: grid;
+    gap: .6rem 1.4rem;
+    grid-template-columns: max-content minmax(0, 1fr);
+}
+
+.kk-cron-schedule__properties dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.kk-cron-schedule__properties span {
+    color: #514943;
+    margin-left: .5rem;
+}
+
+.kk-cron-schedule__form,
+.kk-cron-schedule__confirmation {
+    align-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.4rem;
+}
+
+.kk-cron-schedule__form label,
+.kk-cron-schedule__form small {
+    display: block;
+}
+
+.kk-cron-schedule__form label {
+    font-weight: 600;
+    margin-bottom: .4rem;
+}
+
+.kk-cron-schedule__scroll {
+    margin-bottom: 1.6rem;
+    overflow-x: auto;
+}
+
+.kk-cron-schedule__scroll caption {
+    font-weight: 600;
+    padding-bottom: .6rem;
+    text-align: left;
+}
+
+.kk-cron-schedule__scroll td {
+    vertical-align: top;
+}
+
+.kk-cron-schedule summary {
+    cursor: pointer;
+}
+
+@media (max-width: 600px) {
+    .kk-cron-schedule__properties {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

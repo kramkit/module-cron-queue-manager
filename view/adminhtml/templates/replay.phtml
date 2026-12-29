@@ -1,0 +1,109 @@
+<?php
+/** @var \KramKit\CronQueueManager\Block\Adminhtml\Replay $block */
+/** @var \Magento\Framework\Escaper $escaper */
+$screen = $block->screen();
+$review = $screen['review'];
+$details = [
+    'status_id' => __('Failed delivery ID'),
+    'message_id' => __('Native message ID'),
+    'queue' => __('Database queue'),
+    'topic' => __('Topic'),
+    'consumer' => __('Consumer'),
+    'operation_id' => __('Original operation'),
+    'failed_at' => __('Last status update (UTC)'),
+];
+$labels = ['accepted' => __('Accepted · verify outcome'), 'completed' => __('Completed'), 'failed' => __('Failed')];
+$failures = [
+    'source_changed' => __('The failed delivery changed'),
+    'domain_not_ready' => __('The operation was no longer eligible'),
+    'handler_error' => __('The handler failed'),
+    'completion_unverified' => __('Completion could not be verified'),
+];
+?>
+<div class="kkcq">
+    <p><a href="<?= $escaper->escapeUrl($block->getUrl('kkcronqueue/dashboard/index', ['section' => 'queues'])) ?>">
+        <?= $escaper->escapeHtml(__('Back to queues and consumers')) ?>
+    </a></p>
+    <?php if ($screen['enabled']): ?>
+        <form method="get" action="<?= $escaper->escapeUrl($block->getUrl('kkcronqueue/replay/index')) ?>">
+            <label for="kkcq-replay-status"><?= $escaper->escapeHtml(__('Failed delivery ID')) ?></label>
+            <input type="number" min="1" step="1" required="required" id="kkcq-replay-status"
+                   name="status_id" class="admin__control-text"
+                   value="<?= $escaper->escapeHtmlAttr($screen['input']) ?>"/>
+            <button type="submit"><?= $escaper->escapeHtml(__('Review delivery')) ?></button>
+        </form>
+    <?php else: ?>
+        <p><?= $escaper->escapeHtml(__('Targeted replay requires deployment approval and a registered handler.')) ?></p>
+    <?php endif; ?>
+    <?php if ($screen['error'] !== null): ?>
+        <div class="message message-error" role="alert"><?= $escaper->escapeHtml($screen['error']) ?></div>
+    <?php endif; ?>
+    <?php if ($review !== null): ?>
+        <h2><?= $escaper->escapeHtml(__('Review the original operation')) ?></h2>
+        <dl>
+            <?php foreach ($details as $field => $label): ?>
+                <dt><?= $escaper->escapeHtml($label) ?></dt>
+                <dd><?= $escaper->escapeHtml($review[$field]) ?></dd>
+            <?php endforeach; ?>
+        </dl>
+        <form method="post" action="<?= $escaper->escapeUrl($block->getUrl('kkcronqueue/replay/request')) ?>">
+            <?= $block->getBlockHtml('formkey') ?>
+            <?php foreach (['status_id', 'operation_id', 'review_token'] as $field): ?>
+                <input type="hidden" name="<?= $escaper->escapeHtmlAttr($field) ?>"
+                       value="<?= $escaper->escapeHtmlAttr($review[$field]) ?>"/>
+            <?php endforeach; ?>
+            <label>
+                <input type="checkbox" name="confirm" value="1" required="required"/>
+                <?= $escaper->escapeHtml(__('I reviewed this delivery and confirm the original operation.')) ?>
+            </label>
+            <button type="submit" class="action-primary"><?= $escaper->escapeHtml(__('Request replay')) ?></button>
+        </form>
+    <?php endif; ?>
+    <?php if ($screen['candidates']): ?>
+        <h2><?= $escaper->escapeHtml(__('Recent failed deliveries in approved queues')) ?></h2>
+        <ul>
+            <?php foreach ($screen['candidates'] as $candidate): ?>
+                <?php $reviewUrl = $block->getUrl('kkcronqueue/replay/index', ['status_id' => $candidate['id']]); ?>
+                <li><a href="<?= $escaper->escapeUrl($reviewUrl) ?>">
+                    <?= $escaper->escapeHtml(__('Delivery #%1 · %2', $candidate['id'], $candidate['queue'])) ?>
+                </a> <?= $escaper->escapeHtml(__('%1 UTC', $candidate['updated_at'])) ?></li>
+            <?php endforeach; ?>
+        </ul>
+    <?php endif; ?>
+    <h2><?= $escaper->escapeHtml(__('Recent replay requests')) ?></h2>
+    <?php if ($screen['recent']): ?>
+        <div class="admin__data-grid-wrap">
+            <table class="data-grid">
+                <thead><tr>
+                    <?php foreach ([
+                        __('Request'), __('Delivery'), __('Route'), __('Operation'), __('Admin ID'),
+                        __('Requested (UTC)'), __('Finished (UTC)'), __('Outcome'),
+                    ] as $label): ?>
+                        <th scope="col" class="data-grid-th"><?= $escaper->escapeHtml($label) ?></th>
+                    <?php endforeach; ?>
+                </tr></thead>
+                <tbody>
+                    <?php foreach ($screen['recent'] as $row): ?>
+                        <tr>
+                            <td><?= $escaper->escapeHtml($row['request_id']) ?></td>
+                            <td><?= $escaper->escapeHtml($row['status_id']) ?></td>
+                            <td><?= $escaper->escapeHtml($row['queue_name'] . ' / ' . $row['topic_name']) ?></td>
+                            <td><?= $escaper->escapeHtml($row['operation_id']) ?></td>
+                            <td><?= $escaper->escapeHtml($row['admin_id']) ?></td>
+                            <td><?= $escaper->escapeHtml($row['requested_at']) ?></td>
+                            <td><?= $escaper->escapeHtml($row['finished_at'] ?? '—') ?></td>
+                            <td>
+                                <?= $escaper->escapeHtml($labels[$row['outcome']] ?? __('Unknown')) ?>
+                                <?php if (isset($failures[$row['failure']])): ?>
+                                    <br/><?= $escaper->escapeHtml($failures[$row['failure']]) ?>
+                                <?php endif; ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php else: ?>
+        <p><?= $escaper->escapeHtml(__('No replay requests are recorded.')) ?></p>
+    <?php endif; ?>
+</div>
