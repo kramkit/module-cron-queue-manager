@@ -1,6 +1,6 @@
 # KramKit Cron & Queue Manager
 
-Version 1.1.0-rc.1 for evaluation on Magento Open Source. Trace a stalled job or delivery from its schedule through the queue to a verified business result. Collect independently of Magento cron, review incidents and authorize narrowly scoped recovery actions.
+Version 1.1.0 for Magento Open Source. Trace a stalled job or delivery from its schedule through the queue to a verified business result. Collect independently of Magento cron, review incidents and authorize narrowly scoped recovery actions.
 
 ## Operator guide
 
@@ -15,7 +15,11 @@ Version 1.1.0-rc.1 for evaluation on Magento Open Source. Trace a stalled job or
 
 ## Install or upgrade
 
-Local fixtures used Magento Open Source 2.4.8-p5 with PHP 8.4 and 2.4.9 with PHP 8.5, MySQL 8.4 and the standard Magento queue modules. PHP cURL is required. Check the package dependencies in [composer.json](composer.json). Use one copy of the module. Extract the archive to `app/code/KramKit/CronQueueManager` so that `registration.php` is directly in that directory. From the Magento root run the usual deployment steps.
+The Composer acceptance profile used Magento Open Source 2.4.8-p5, PHP 8.4.29, and `magento/magento-jwt-framework:2.0.3`. The fixture included the Adobe Community Edition July, August, September and revised October 2026 security patches and the separate Adobe VULN-39341 hotfix. Follow Adobe's [patch verification guidance](https://experienceleague.adobe.com/en/docs/experience-cloud-kcs/kbarticles/ka-50927) and [hotfix instructions](https://experienceleague.adobe.com/en/docs/commerce-knowledge-base/kb/announcements/commerce-apsb26-146). Keep Composer security checks enabled.
+
+The isolated fixture verified native database queue observation, incident history, and guarded recovery request, claim and collector reconciliation. Recovery checks used an approved synthetic Admin and an allowlisted replacement. They denied stale and duplicate requests. No callback or external broker was exercised. Validate RabbitMQ, Artemis, callbacks and external delivery separately before enabling them.
+
+On the configured profile run `composer require kramkit/module-cron-queue-manager:1.1.0` from the Magento root. PHP cURL is required. Check [composer.json](composer.json) for package dependencies. For an archive installation, extract to `app/code/KramKit/CronQueueManager` so `registration.php` is directly in that directory. Use one copy of the module. Run the standard Magento deployment steps from the Magento root.
 
 ```sh
 bin/magento module:enable KramKit_CronQueueManager

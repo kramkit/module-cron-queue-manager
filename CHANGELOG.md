@@ -1,5 +1,10 @@
 # Change log
 
+## 1.1.0 · 2026-12-30
+
+- Publish the runtime from `v1.1.0-rc.1`. The candidate entry below lists its incident views and upgrade notes.
+- Verified Composer installation and guarded database queue recovery in the isolated Magento profile documented in the [installation guide](README.md). The recovery exercise includes request, claim and collector reconciliation. Callback execution and external brokers require separate validation.
+
 ## 1.1.0-rc.1 · 2026-12-29
 
 - Search all retained incidents and filter by recovery or acknowledgement status. Each page shows up to 50 incidents with delivery totals.
