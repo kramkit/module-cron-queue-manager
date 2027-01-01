@@ -1,5 +1,7 @@
 # KramKit Cron & Queue Manager
 
+> [Guided demo](https://kramkit.com/extensions/cron-queue-manager/#demo) · [Screenshots](https://kramkit.com/extensions/cron-queue-manager/#extension-screenshots-title) · [Installation](https://kramkit.com/extensions/cron-queue-manager/#installation) · [Check compatibility](https://kramkit.com/tools/compatibility/) · [Request a free assessment](https://kramkit.com/assessment/?service=install&module=cron-queue-manager)
+
 Version 1.1.0 for Magento Open Source. Trace a stalled job or delivery from its schedule through the queue to a verified business result. Collect independently of Magento cron, review incidents and authorize narrowly scoped recovery actions.
 
 ## Operator guide
